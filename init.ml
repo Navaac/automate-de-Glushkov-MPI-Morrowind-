@@ -1,3 +1,9 @@
+
+(*::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::*)
+(* Nicolas Pécheux <info.cpge@cpge.info>                            *)
+(* http://cpge.info                                                 *)
+(*::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::*)
+
 let char_list_of_string s =
     let n = String.length s in
     let rec loop i l =
@@ -8,7 +14,67 @@ let char_list_of_string s =
 
 type automate = {
   nb_etats : int;
-  initial : int;
+  initial : bool array; (*<- On va avoir besoin d'automates non déterministes*)
   terminaux : bool array;
-  transitions : int array array
+  transitions : int list array array
 }
+
+let glushkov_of_raw raw_string =
+  let result = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
+  result;; (*<- Je renvoie un truc du bon type mais il faudra l'écrire correctement en suivant les spécifications suivantes :
+1) Elle transforme raw_string (qui est la première entrée à fournir lorsque l'on exécute le fichier ocaml, typiquement "a*b.b*")
+en une regexp
+2) Elle linéarise cette regexp comme dans le cours (il faudra sûrement générer un tableau phi qui à chaque symbole introduit associe sa lettre d'origine,
+c'est-à-dire l'équivalent de l'application phi dans le cours)
+3) Elle calcule P, S et F (je ne sais pas encore comment représenter ces ensembles)
+4) Elle construit l'AFD local
+5) Elle traduit l'automate obtenu grâce au tableau phi
+6) Elle déterminise l'automate.
+Bref, pour chaque étape, il faudra faire une ou plusieurs fonctions..
+*)
+
+
+(* À modifier : ce que l'on fait pour chaque ligne. En l'état, on
+   affiche toujours la ligne. *)
+let process_line (regexp_glushkov : automate) (line : string) =
+  (*Il faut juste rajouter une fonction qui vérifie si line est reconnu par l'automate regexp*)
+  Printf.printf "%s\n%!" line
+
+(* Lecture de l'entrée, ligne par ligne *)
+let process (regexp_glushkov : automate) input =
+  try
+    while true do
+      let line = Stdlib.input_line input in
+      process_line regexp_glushkov line
+    done
+  with End_of_file -> ()
+
+let main () =
+  (* Vérifie que l'expression régulière est bien présente en premier
+     argument. Sinon, on affiche un message indiquant comment utiliser
+     ce programme et on quitte avec un code d'erreur de `1`. *)
+  let argc = Array.length Sys.argv in
+  if argc < 2 || argc > 3 then begin
+    Printf.printf "usage : %s regex [file]\n%!" Sys.argv.(0);
+    exit 1
+  end;
+  (* S'il y a un deuxième argument c'est qu'il faut lire dans ce
+     fichier, sinon, on utilise l'entrée standard. *)
+  let input =
+    if (argc = 3) then begin
+      Stdlib.open_in Sys.argv.(2)
+    end else
+      Stdlib.stdin
+  in
+  Printf.printf
+    "* Regexp you entered is '%s'\n* Reading from %s\n\n%!"
+    Sys.argv.(1)
+    (if argc = 3 then Sys.argv.(2) else "stdin");
+  process (glushkov_of_raw (Sys.argv.(1))) input;
+  if argc = 3 then Stdlib.close_in input
+
+
+
+
+
+let () = main ()
