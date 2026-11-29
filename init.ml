@@ -19,6 +19,55 @@ type automate = {
   transitions : int list array array
 }
 
+
+type regexp =
+  |Epsilon
+  |Any
+  |Letter of char
+  |Concat of regexp * regexp
+  |Union of regexp * regexp
+  |Star of regexp;;
+
+
+type 'a limited_stack = {
+  limit : int;
+  count : int;
+  mutable content : 'a list
+}
+
+let pop s = match s.content with
+  |[] -> failwith "empty stack :P"
+  |x::xs -> s.content <- xs; x;;
+
+let push s e = if s.count + 1 >= s.limit then failwith "full stack :P";
+  s.content <- e::(s.content);;
+  
+
+let regexp_of_raw raw =
+  let n = String.length raw in
+  let s = {limit = 2 * n; count = 0; content = []} in
+  push s Epsilon;
+  for i = 0 to (n-1) do
+    let c = raw.[i] in
+    if c = '@' then
+      let a = pop s in
+      let b = pop s in
+      push s (Concat (a,b)) else
+    if c = '|' then
+      let a = pop s in
+      let b = pop s in
+      push s (Union (a,b)) else
+    if c = '*' then
+      let a = pop s in
+      push s (Star a) else
+    if c = '.' then
+      push s Any else
+
+    
+    push s (Letter c);
+  done;
+  pop s;;
+
 let glushkov_of_raw raw_string =
   let result = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
   result;; (*<- Je renvoie un truc du bon type mais il faudra l'écrire correctement en suivant les spécifications suivantes :
@@ -37,7 +86,7 @@ Bref, pour chaque étape, il faudra faire une ou plusieurs fonctions..
 (* À modifier : ce que l'on fait pour chaque ligne. En l'état, on
    affiche toujours la ligne. *)
 let process_line (regexp_glushkov : automate) (line : string) =
-  (*Il faut juste rajouter une fonction qui vérifie si line est reconnu par l'automate regexp*)
+  (*Il faut juste rajouter une fonction qui vérifie si line est reconnu par l'automate regexp_glushkov*)
   Printf.printf "%s\n%!" line
 
 (* Lecture de l'entrée, ligne par ligne *)
