@@ -20,13 +20,13 @@ type automate = {
 }
 
 
-type regexp =
+type 'a regexp =
   |Epsilon
   |Any
-  |Letter of char
-  |Concat of regexp * regexp
-  |Union of regexp * regexp
-  |Star of regexp;;
+  |Letter of 'a
+  |Concat of 'a regexp * 'a regexp
+  |Union of 'a regexp * 'a regexp
+  |Star of 'a regexp;;
 
 
 type 'a stack = {
