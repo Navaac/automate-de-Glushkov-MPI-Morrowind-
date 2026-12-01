@@ -29,8 +29,7 @@ type regexp =
   |Star of regexp;;
 
 
-type 'a limited_stack = {
-  limit : int;
+type 'a stack = {
   count : int;
   mutable content : 'a list
 }
@@ -39,13 +38,12 @@ let pop s = match s.content with
   |[] -> failwith "empty stack :P"
   |x::xs -> s.content <- xs; x;;
 
-let push s e = if s.count + 1 >= s.limit then failwith "full stack :P";
-  s.content <- e::(s.content);;
+let push s e = s.content <- e::(s.content);;
   
 
 let regexp_of_raw raw =
   let n = String.length raw in
-  let s = {limit = 2 * n; count = 0; content = []} in
+  let s = {count = 0; content = []} in
   push s Epsilon;
   for i = 0 to (n-1) do
     let c = raw.[i] in
@@ -66,6 +64,7 @@ let regexp_of_raw raw =
     
     push s (Letter c);
   done;
+  if s.count <> 1 then failwith "somthing went wrong, presumably";
   pop s;;
 
 let glushkov_of_raw raw_string =
