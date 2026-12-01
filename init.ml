@@ -125,4 +125,4 @@ let main () =
 
 
 
-let () = main () (**Le main ne sert à rien pour l'instant, on est dans OCaml...*)
+let () = main () (*Le main ne sert à rien pour l'instant, on est dans OCaml...*)
