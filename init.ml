@@ -67,6 +67,35 @@ let regexp_of_raw raw =
   if s.count <> 1 then failwith "somthing went wrong, presumably";
   pop s;;
 
+let rec contain_epsilon e =
+  match e with
+  | Epsilon -> true
+  | Any -> false (*ici Any ne contient que les lettre, il ne peut pas être rien*)
+  | Letter _ -> false
+  | Union (e1,e2) -> contain_epsilon e1 || contain_epsilon e2
+  | Concat (e1,e2) -> contain_epsilon e1 && contain_epsilon e2
+  | Star _ -> true
+
+let rec pref_letter e =
+  let res = Hashtbl.create 128 in(*nb de caractère ASCII*)
+  let rec pref_letter_aux e = (*Creer l'ensemble *)
+    match e with
+    | Epsilon -> ()
+    | Any -> 
+      for i=0 to 127 do
+        Hashtbl.replace res i ()
+      done
+    | Letter x -> Hashtbl.replace res x ()
+    | Concat (e1,e2) -> 
+      pref_letter_aux e1;
+      if contain_epsilon e1 then pref_letter_aux e2
+    | Union (e1,e2) -> 
+      pref_letter_aux e1;
+      pref_letter_aux e2
+    | Star e1 -> pref_letter e1
+  in
+  pref_letter_aux e
+
 let glushkov_of_raw raw_string =
   let result = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
   result;; (*<- Je renvoie un truc du bon type mais il faudra l'écrire correctement en suivant les spécifications suivantes :
