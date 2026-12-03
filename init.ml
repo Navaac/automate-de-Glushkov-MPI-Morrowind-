@@ -96,6 +96,26 @@ let rec pref_letter e =
   in
   pref_letter_aux e
 
+let rec suf_letter e =
+  let res = Hashtbl.create 128 in(*nb de caractère ASCII*)
+  let rec suf_letter_aux e = (*Creer l'ensemble *)
+    match e with
+    | Epsilon -> ()
+    | Any -> 
+      for i=0 to 127 do
+        Hashtbl.replace res i ()
+      done
+    | Letter x -> Hashtbl.replace res x ()
+    | Concat (e1,e2) -> 
+      suf_letter_aux e2;
+      if contain_epsilon e2 then suf_letter_aux e1
+    | Union (e1,e2) -> 
+      suf_letter_aux e1;
+      suf_letter_aux e2
+    | Star e1 -> suf_letter e1
+  in
+  suf_letter_aux e
+
 let glushkov_of_raw raw_string =
   let result = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
   result;; (*<- Je renvoie un truc du bon type mais il faudra l'écrire correctement en suivant les spécifications suivantes :
