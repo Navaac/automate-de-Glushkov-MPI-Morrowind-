@@ -180,7 +180,7 @@ let linearise e =
     |Union (e1, e2) -> Union (linearise_k e1, linearise_k e2)
     |Star e1 -> Star (linearise_k e1) in
   let e' = linearise_k e in
-  phi, e';;
+  phi, e'
 
 (* let translated_automaton a phi = *) 
   (* let translated_transitions = Array.make_matrix a.nb_etats a.nb_etatsé *)
@@ -189,8 +189,7 @@ let automate_local_standard e f =
   let phi, e_linearise = linearise e in (*Doit aussi return phi*)
   let p = pref_letter e_linearise in
   let s = suf_letter e_linearise in
-  (* let f = fact_local e_linearise *)
-  
+  let f = fact_local e_linearise in  
   let epsilon = 128 in
   let nb_etats = 128 + 1 in
   let term = Array.make nb_etats false in
@@ -200,8 +199,7 @@ let automate_local_standard e f =
   let add_to_transi (a,b) =
     transi.(a).(b) <- [b] in
   List.iter add_to_transi f;
-
-  {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi};;
+  {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi}
 
 let glushkov_of_raw raw_string =
   let (result : automate_nd) = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
@@ -217,6 +215,11 @@ c'est-à-dire l'équivalent de l'application phi dans le cours)
 Bref, pour chaque étape, il faudra faire une ou plusieurs fonctions..
 *)
 
+let delta a v c =
+  a.(v).(c)
+
+let delta_hat (a :automate_nd) (set : (int*unit)Hashtbl.t) (c : int) =
+  set (*A modifier, j'ai juste mis le bon type pour la compilation*)
 
 (* À modifier : ce que l'on fait pour chaque ligne. En l'état, on
    affiche toujours la ligne. *)
