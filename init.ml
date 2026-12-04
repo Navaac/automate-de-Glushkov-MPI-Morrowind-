@@ -140,17 +140,26 @@ let rec suf_letter e =
   suf_letter_aux e;
   res
 
-(* let fact_local e = *)
-  (* let res = Hashtbl.create (128*128) in (*128 :nb de caractères ASCII et je jeux pouvoir mettre toute pair de c r ctère ASCII*) *)
-  (* let rec fact_local_aux e = *)
-    (* match e with *)
-    (* | Epsilon | Any | Letter _ -> () *)
-    (* | Union (e1,e2) -> *) 
-      (* fact_local_aux e1; *)
-      (* fact_local_aux e2 *)
-    (* | Concat (e1,e2) -> *)
-      (* fact_local_aux e1; *)
-      (* fact_local_aux e2;; *)
+ let fact_local e = 
+  let res = ref [] in
+   let rec fact_local_aux e = 
+      match e with 
+      | Epsilon | Any | Letter _ -> ()
+      | Union (e1,e2) -> 
+        fact_local_aux e1; 
+        fact_local_aux e2
+      | Concat (e1,e2) -> 
+        let f_e2 = hashtbl_to_list (pref_letter e2) in (*liste*)
+        let s_e1 = hashtbl_to_list (suf_letter e1) in (*liste*)
+        let l = cartesian_product_list s_e1 f_e2 in (*liste*)
+        res := l @ !res;
+        fact_local_aux e1; 
+        fact_local_aux e2
+      | Star e1 -> fact_local_aux (Concat(e1,e1))
+    in
+    fact_local_aux e;
+    !res
+
 
 let rec nb_letters e = match e with
   |Epsilon | Any-> 0
@@ -195,7 +204,7 @@ let automate_local_standard e f =
   {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi};;
 
 let glushkov_of_raw raw_string =
-  let result = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
+  let (result : automate_nd) = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
   result (*<- Je renvoie un truc du bon type mais il faudra l'écrire correctement en suivant les spécifications suivantes :
 1) Elle transforme raw_string (qui est la première entrée à fournir lorsque l'on exécute le fichier ocaml, typiquement "a*b.b*")
 en une regexp
@@ -211,12 +220,12 @@ Bref, pour chaque étape, il faudra faire une ou plusieurs fonctions..
 
 (* À modifier : ce que l'on fait pour chaque ligne. En l'état, on
    affiche toujours la ligne. *)
-let process_line (regexp_glushkov : automate) (line : string) =
+let process_line (regexp_glushkov : automate_nd) (line : string) =
   (*Il faut juste rajouter une fonction qui vérifie si line est reconnu par l'automate regexp_glushkov*)
   Printf.printf "%s\n%!" line
 
 (* Lecture de l'entrée, ligne par ligne *)
-let process (regexp_glushkov : automate) input =
+let process (regexp_glushkov : automate_nd) input =
   try
     while true do
       let line = Stdlib.input_line input in
