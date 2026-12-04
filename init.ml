@@ -137,8 +137,8 @@ let rec suf_letter e =
       suf_letter_aux e2
     | Star e1 -> suf_letter_aux e1
   in
-<<<<<<< HEAD
-  suf_letter_aux e
+  suf_letter_aux e;
+  res
 
 (* let fact_local e = *)
   (* let res = Hashtbl.create (128*128) in (*128 :nb de caractères ASCII et je jeux pouvoir mettre toute pair de c r ctère ASCII*) *)
@@ -185,28 +185,6 @@ let automate_local_standard e p s f =
   List.iter add_to_transi f;
 
   {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi};;
-
-      
-      
-=======
-  suf_letter_aux e;
-  res
-(*
-let fact_local e =
-  let res = Hashtbl.create 128*128 in (*128 :nb de caractères ASCII et je jeux pouvoir mettre toute pair de c r ctère ASCII*)
-  let rec fact_local_aux e =
-    match e with
-    | Epsilon | Any | Letter _ -> ()
-    | Union (e1,e2) -> 
-      fact_local_aux e1;
-      fact_local_aux e2
-    | Concat (e1,e2) ->
-      fact_local_aux e1;
-      fact_local_aux e2;
-      let s_e1_l = hashtbl_to_list (suf_letter e1) in
-      let f_e2_l = hashtbl_to_list (fact_local e2) in
-*)
->>>>>>> 9bba508 (correction of different fuction)
 
 let glushkov_of_raw raw_string =
   let result = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
