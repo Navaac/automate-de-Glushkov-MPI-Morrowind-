@@ -160,13 +160,21 @@ let linearise e =
   let e' = linearise_k e in
   phi, e';;
 
-let automate_local_standard e p s f =
+(* let translated_automaton a phi = *) 
+  (* let translated_transitions = Array.make_matrix a.nb_etats a.nb_etatsé *)
+
+let automate_local_standard e f = 
+  let phi, e_linearise = linearise e in (*Doit aussi return phi*)
+  let p = pref_letter e_linearise in
+  let s = suf_letter e_linearise in
+  (* let f = fact_local e_linearise *)
+  
   let epsilon = 128 in
   let nb_etats = 128 + 1 in
   let term = Array.make nb_etats false in
   Hashtbl.iter (fun x y -> term.(x) <- true) s;
   let transi = Array.make_matrix nb_etats nb_etats [] in
-  Hashtbl.iter (fun x y -> transi.(epsilon).(x) <- [x]) p;
+  Hashtbl.iter (fun x y -> transi.(epsilon).(x) <- [epsilon]) p;
   let add_to_transi (a,b) =
     transi.(a).(b) <- [b] in
   List.iter add_to_transi f;
