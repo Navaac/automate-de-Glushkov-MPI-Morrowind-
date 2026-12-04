@@ -12,13 +12,19 @@ let char_list_of_string s =
     in
     loop 0 []
 
-type automate = {
+type automate_nd = {
   nb_etats : int;
   initial : bool array; (*<- On va avoir besoin d'automates non déterministes*)
   terminaux : bool array;
   transitions : int list array array
 }
 
+type automate_d = {
+  nb_etats : int;
+  initial : int; 
+  terminaux : bool array;
+  transitions : int list array array
+}
 
 type 'a regexp =
   |Epsilon
@@ -60,8 +66,6 @@ let regexp_of_raw raw =
       push s (Star a) else
     if c = '.' then
       push s Any else
-
-    
     push s (Letter c);
   done;
   if s.count <> 1 then failwith "somthing went wrong, presumably";
@@ -123,17 +127,53 @@ let rec suf_letter e =
   in
   suf_letter_aux e
 
-let fact_local e =
-  let res = Hashtbl.create 128*128 in (*128 :nb de caractères ASCII et je jeux pouvoir mettre toute pair de c r ctère ASCII*)
-  let rec fact_local_aux e =
-    match e with
-    | Epsilon | Any | Letter _ -> ()
-    | Union (e1,e2) -> 
-      fact_local_aux e1;
-      fact_local_aux e2
-    | Concat (e1,e2) ->
-      fact_local_aux e1;
-      fact_local_aux e2;
+(* let fact_local e = *)
+  (* let res = Hashtbl.create (128*128) in (*128 :nb de caractères ASCII et je jeux pouvoir mettre toute pair de c r ctère ASCII*) *)
+  (* let rec fact_local_aux e = *)
+    (* match e with *)
+    (* | Epsilon | Any | Letter _ -> () *)
+    (* | Union (e1,e2) -> *) 
+      (* fact_local_aux e1; *)
+      (* fact_local_aux e2 *)
+    (* | Concat (e1,e2) -> *)
+      (* fact_local_aux e1; *)
+      (* fact_local_aux e2;; *)
+
+let rec nb_letters e = match e with
+  |Epsilon | Any-> 0
+  |Letter _ -> 1
+  |Concat (e1, e2) | Union (e1, e2)-> nb_letters e1 + nb_letters e2
+  |Star e1 -> nb_letters e1
+
+
+let linearise e =
+(*Remplace chaque lettre par un int, avec des ints distincts et renvoie la nouvelle regexp et un tableau permettant de retrouver les lettres d'origine*)
+  let k = ref 0 in
+  let phi = Array.make (nb_letters e) (".") in
+  let rec linearise_k e = match e with
+    |Epsilon -> Epsilon
+    |Any -> Any
+    |Letter a -> phi.(!k) <- a;incr k; Letter (!k - 1) 
+    |Concat (e1, e2) -> Concat (linearise_k e1, linearise_k e2)
+    |Union (e1, e2) -> Union (linearise_k e1, linearise_k e2)
+    |Star e1 -> Star (linearise_k e1) in
+  let e' = linearise_k e in
+  phi, e';;
+
+let automate_local_standard e p s f =
+  let epsilon = 128 in
+  let nb_etats = 128 + 1 in
+  let term = Array.make nb_etats false in
+  Hashtbl.iter (fun x y -> term.(x) <- true) s;
+  let transi = Array.make_matrix nb_etats nb_etats [] in
+  Hashtbl.iter (fun x y -> transi.(epsilon).(x) <- [x]) p;
+  let add_to_transi (a,b) =
+    transi.(a).(b) <- [b] in
+  List.iter add_to_transi f;
+
+  {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi};;
+
+      
       
 
 let glushkov_of_raw raw_string =
