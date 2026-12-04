@@ -76,7 +76,18 @@ let rec hashtbl_to_list t =
   let add_element x () =
     l := x :: !l
   in
-  Hashtbl.iter add_element t
+  Hashtbl.iter add_element t;
+  !l
+
+let rec product_element_list x l =
+  match l with
+  | [] -> []
+  | y :: ys -> (x,y) :: product_element_list x ys
+
+let rec cartesian_product_list l1 l2 =
+  match l1 with
+  | [] -> []
+  | x :: xs -> (product_element_list x l2) @ (cartesian_product_list xs l2)
 
 let rec contain_epsilon e =
   match e with
@@ -103,9 +114,10 @@ let rec pref_letter e =
     | Union (e1,e2) -> 
       pref_letter_aux e1;
       pref_letter_aux e2
-    | Star e1 -> pref_letter e1
+    | Star e1 -> pref_letter_aux e1
   in
-  pref_letter_aux e
+  pref_letter_aux e;
+  res
 
 let rec suf_letter e =
   let res = Hashtbl.create 128 in(*128 : nb de caractère ASCII*)
@@ -123,9 +135,10 @@ let rec suf_letter e =
     | Union (e1,e2) -> 
       suf_letter_aux e1;
       suf_letter_aux e2
-    | Star e1 -> suf_letter e1
+    | Star e1 -> suf_letter_aux e1
   in
-  suf_letter_aux e
+  suf_letter_aux e;
+  res
 
 (* let fact_local e = *)
   (* let res = Hashtbl.create (128*128) in (*128 :nb de caractères ASCII et je jeux pouvoir mettre toute pair de c r ctère ASCII*) *)
@@ -180,9 +193,6 @@ let automate_local_standard e f =
   List.iter add_to_transi f;
 
   {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi};;
-
-      
-      
 
 let glushkov_of_raw raw_string =
   let result = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
@@ -240,6 +250,8 @@ let main () =
 
 
 
-
+(*
 
 let () = main () (*Le main ne sert à rien pour l'instant, on est dans OCaml...*)
+
+*)  
