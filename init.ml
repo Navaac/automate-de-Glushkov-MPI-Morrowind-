@@ -38,7 +38,7 @@ let pop s = match s.content with
   |[] -> failwith "empty stack :P"
   |x::xs -> s.content <- xs; x;;
 
-let push s e = s.content <- e::(s.content);;
+let push s e = s.content <- e::(s.content)
   
 
 let regexp_of_raw raw =
@@ -65,7 +65,14 @@ let regexp_of_raw raw =
     push s (Letter c);
   done;
   if s.count <> 1 then failwith "somthing went wrong, presumably";
-  pop s;;
+  pop s
+
+let rec hashtbl_to_list t =
+  let l = ref [] in
+  let add_element x () =
+    l := x :: !l
+  in
+  Hashtbl.iter add_element t
 
 let rec contain_epsilon e =
   match e with
@@ -77,7 +84,7 @@ let rec contain_epsilon e =
   | Star _ -> true
 
 let rec pref_letter e =
-  let res = Hashtbl.create 128 in(*nb de caractère ASCII*)
+  let res = Hashtbl.create 128 in(*128 : nb de caractère ASCII*)
   let rec pref_letter_aux e = (*Creer l'ensemble *)
     match e with
     | Epsilon -> ()
@@ -97,7 +104,7 @@ let rec pref_letter e =
   pref_letter_aux e
 
 let rec suf_letter e =
-  let res = Hashtbl.create 128 in(*nb de caractère ASCII*)
+  let res = Hashtbl.create 128 in(*128 : nb de caractère ASCII*)
   let rec suf_letter_aux e = (*Creer l'ensemble *)
     match e with
     | Epsilon -> ()
@@ -116,9 +123,22 @@ let rec suf_letter e =
   in
   suf_letter_aux e
 
+let fact_local e =
+  let res = Hashtbl.create 128*128 in (*128 :nb de caractères ASCII et je jeux pouvoir mettre toute pair de c r ctère ASCII*)
+  let rec fact_local_aux e =
+    match e with
+    | Epsilon | Any | Letter _ -> ()
+    | Union (e1,e2) -> 
+      fact_local_aux e1;
+      fact_local_aux e2
+    | Concat (e1,e2) ->
+      fact_local_aux e1;
+      fact_local_aux e2;
+      
+
 let glushkov_of_raw raw_string =
   let result = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
-  result;; (*<- Je renvoie un truc du bon type mais il faudra l'écrire correctement en suivant les spécifications suivantes :
+  result (*<- Je renvoie un truc du bon type mais il faudra l'écrire correctement en suivant les spécifications suivantes :
 1) Elle transforme raw_string (qui est la première entrée à fournir lorsque l'on exécute le fichier ocaml, typiquement "a*b.b*")
 en une regexp
 2) Elle linéarise cette regexp comme dans le cours (il faudra sûrement générer un tableau phi qui à chaque symbole introduit associe sa lettre d'origine,
