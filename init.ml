@@ -218,7 +218,7 @@ Bref, pour chaque étape, il faudra faire une ou plusieurs fonctions..
 let delta a v c =
   a.(v).(c)
 
-let delta_hat (a :automate_nd) (set : (int*unit)Hashtbl.t) (c : int) =
+let delta_hat (a :automate_nd) (set : (int,unit)Hashtbl.t) (c : int) =
   set (*A modifier, j'ai juste mis le bon type pour la compilation*)
 
 (* À modifier : ce que l'on fait pour chaque ligne. En l'état, on
