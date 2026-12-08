@@ -210,7 +210,6 @@ let automate_local_standard e f =
     transi.(a).(b) <- [b] in
   List.iter add_to_transi f;
   {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi}
-<<<<<<< HEAD
 
 type state_id = S of int
 
