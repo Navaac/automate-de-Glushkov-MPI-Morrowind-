@@ -173,8 +173,18 @@ let linearise e =
   let e' = linearise_k e in
   phi, e';;
 
-(* let translated_automaton a phi = *) 
-  (* let translated_transitions = Array.make_matrix a.nb_etats a.nb_etatsé *)
+let translated_automaton a phi = 
+  let translated_transitions = Array.make_matrix a.nb_etats a.nb_etats [] in
+  for i = 0 to a.nb_etats - 1 do
+    for j = 0 to a.nb_etats - 1 do
+      translated_transitions.(i).(j) <- match a.transitions.(i).(j) with
+        |[] -> []
+        |[x] -> phi.(x)
+        |_ -> failwith "idk what happened here"
+    done;
+  done;
+  {nb_etats = a.nb_etats; initial = a.initial; terminaux = a.terminaux; transitions = translated_transitions}
+
 
 let automate_local_standard e f = 
   let phi, e_linearise = linearise e in (*Doit aussi return phi*)
@@ -191,8 +201,32 @@ let automate_local_standard e f =
   let add_to_transi (a,b) =
     transi.(a).(b) <- [b] in
   List.iter add_to_transi f;
+  {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi}
 
-  {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi};;
+type state_id = S of int
+
+type adj = (char, state_id list) Hashtbl.t
+
+type nfa = {states : (state_id, adj) Hashtbl.t; init_s : state_id list; final_s : state_id list}
+
+let delta a s c = (*Fonctions copié/collées depuis le TP 15*)
+  let adj_opt = Hashtbl.find_opt a.states s in
+  match adj_opt with
+    |None -> []
+    |Some s_adj -> 
+      let s_adj_list_opt = Hashtbl.find_opt s_adj c in
+      match s_adj_list_opt with
+        |None -> []
+        |Some s_adj_list -> s_adj_list;;
+
+let delta_hat a (s_set : (state_id , unit) Hashtbl.t)  (c : char) =
+  let result = Hashtbl.create (Hashtbl.length a.states) in
+  let f s () = List.iter (fun data -> Hashtbl.replace result data ()) (delta a s c) in
+  Hashtbl.iter f s_set;
+  result;;
+
+let delta_hat_star a s_set u =
+  let u_list = 
 
 let glushkov_of_raw raw_string =
   let result = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
