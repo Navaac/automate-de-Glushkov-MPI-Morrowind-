@@ -171,7 +171,8 @@ let rec nb_letters e = match e with
 let linearise e =
 (*Remplace chaque lettre par un int, avec des ints distincts et renvoie la nouvelle regexp et un tableau permettant de retrouver les lettres d'origine*)
   let k = ref 0 in
-  let phi = Array.make (nb_letters e) (".") in
+  let n = nb_letters e in
+  let phi = Array.make (n) (".") in
   let rec linearise_k e = match e with
     |Epsilon -> Epsilon
     |Any -> Any
@@ -180,7 +181,7 @@ let linearise e =
     |Union (e1, e2) -> Union (linearise_k e1, linearise_k e2)
     |Star e1 -> Star (linearise_k e1) in
   let e' = linearise_k e in
-  phi, e'
+  phi, e', n
 
 let translated_automaton a phi = 
   let translated_transitions = Array.make_matrix a.nb_etats a.nb_etats [] in
@@ -196,20 +197,20 @@ let translated_automaton a phi =
 
 
 let automate_local_standard e f = 
-  let phi, e_linearise = linearise e in (*Doit aussi return phi*)
-  let p = pref_letter e_linearise in
-  let s = suf_letter e_linearise in
-  let f = fact_local e_linearise in  
-  let epsilon = 128 in
-  let nb_etats = 128 + 1 in
+  let phi, e_linearise, n = linearise e in 
+  let p = pref_letter e_linearise in (*(int, unit) Hashtlb.t *)
+  let s = suf_letter e_linearise in (*(int, unit) Hashtlb.t *)
+  let f = fact_local e_linearise in  (*(int * int) list*)
+  let epsilon = n in
+  let nb_etats = n + 1 in
   let term = Array.make nb_etats false in
   Hashtbl.iter (fun x y -> term.(x) <- true) s;
   let transi = Array.make_matrix nb_etats nb_etats [] in
-  Hashtbl.iter (fun x y -> transi.(epsilon).(x) <- [epsilon]) p;
+  transi.(epsilon).(epsilon) <- hashtbl_to_list p;
   let add_to_transi (a,b) =
-    transi.(a).(b) <- [b] in
+    transi.(a).(b) <- b :: transi.(a).(b) in
   List.iter add_to_transi f;
-  {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi}
+  {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi}, phi
 
 type state_id = S of int
 
@@ -217,15 +218,44 @@ type adj = (char, state_id list) Hashtbl.t
 
 type nfa = {states : (state_id, adj) Hashtbl.t; init_s : state_id list; final_s : state_id list}
 
-let delta a s c = (*Fonctions copié/collées depuis le TP 15*)
-  let adj_opt = Hashtbl.find_opt a.states s in
-  match adj_opt with
-    |None -> []
-    |Some s_adj -> 
-      let s_adj_list_opt = Hashtbl.find_opt s_adj c in
-      match s_adj_list_opt with
-        |None -> []
-        |Some s_adj_list -> s_adj_list;;
+let char_to_indexes phi c =
+  let res = ref [] in
+  let n = Array.length phi in
+  for i = 0 to n-1 do
+    if phi.(i) = c then
+      res :=
+let delta a v c =
+  a.(v).(c)
+
+let delta_hat (a :automate_nd) (set : bool array) (c : int) =
+  let n = Array.length set in
+  let result = Array.make n false in
+  for i = 0 to n-1 do
+    if set.(i) then
+      List.iter (fun j -> result.(j) <- true) (delta a.transitions i c)
+  done;
+  result
+
+
+let delta_hat_star phi a set u =
+  let n = Array.length set in
+  let result = ref (Array.make n false) in
+  let rec _delta_hat_star = function
+    |[] -> ()
+    |x::xs -> result := delta_hat a set x; _delta_hat_star xs
+  in
+  _delta_hat_star (char_list_of_string u);
+  !result
+
+(* let delta a s c = (*Fonctions copié/collées depuis le TP 15*) *)
+  (* let adj_opt = Hashtbl.find_opt a.states s in *)
+  (* match adj_opt with *)
+    (* |None -> [] *)
+    (* |Some s_adj -> *) 
+      (* let s_adj_list_opt = Hashtbl.find_opt s_adj c in *)
+      (* match s_adj_list_opt with *)
+        (* |None -> [] *)
+        (* |Some s_adj_list -> s_adj_list;; *)
 
 (* let delta_hat a (s_set : (state_id , unit) Hashtbl.t)  (c : char) = *)
   (* let result = Hashtbl.create (Hashtbl.length a.states) in *)
@@ -250,11 +280,6 @@ c'est-à-dire l'équivalent de l'application phi dans le cours)
 Bref, pour chaque étape, il faudra faire une ou plusieurs fonctions..
 *)
 
-let delta a v c =
-  a.(v).(c)
-
-let delta_hat (a :automate_nd) (set : (int,unit)Hashtbl.t) (c : int) =
-  set (*A modifier, j'ai juste mis le bon type pour la compilation*)
 
 (* À modifier : ce que l'on fait pour chaque ligne. En l'état, on
    affiche toujours la ligne. *)
