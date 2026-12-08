@@ -140,17 +140,26 @@ let rec suf_letter e =
   suf_letter_aux e;
   res
 
-(* let fact_local e = *)
-  (* let res = Hashtbl.create (128*128) in (*128 :nb de caractères ASCII et je jeux pouvoir mettre toute pair de c r ctère ASCII*) *)
-  (* let rec fact_local_aux e = *)
-    (* match e with *)
-    (* | Epsilon | Any | Letter _ -> () *)
-    (* | Union (e1,e2) -> *) 
-      (* fact_local_aux e1; *)
-      (* fact_local_aux e2 *)
-    (* | Concat (e1,e2) -> *)
-      (* fact_local_aux e1; *)
-      (* fact_local_aux e2;; *)
+ let fact_local e = 
+  let res = ref [] in
+   let rec fact_local_aux e = 
+      match e with 
+      | Epsilon | Any | Letter _ -> ()
+      | Union (e1,e2) -> 
+        fact_local_aux e1; 
+        fact_local_aux e2
+      | Concat (e1,e2) -> 
+        let f_e2 = hashtbl_to_list (pref_letter e2) in (*liste*)
+        let s_e1 = hashtbl_to_list (suf_letter e1) in (*liste*)
+        let l = cartesian_product_list s_e1 f_e2 in (*liste*)
+        res := l @ !res;
+        fact_local_aux e1; 
+        fact_local_aux e2
+      | Star e1 -> fact_local_aux (Concat(e1,e1))
+    in
+    fact_local_aux e;
+    !res
+
 
 let rec nb_letters e = match e with
   |Epsilon | Any-> 0
@@ -171,7 +180,7 @@ let linearise e =
     |Union (e1, e2) -> Union (linearise_k e1, linearise_k e2)
     |Star e1 -> Star (linearise_k e1) in
   let e' = linearise_k e in
-  phi, e';;
+  phi, e'
 
 let translated_automaton a phi = 
   let translated_transitions = Array.make_matrix a.nb_etats a.nb_etats [] in
@@ -190,8 +199,7 @@ let automate_local_standard e f =
   let phi, e_linearise = linearise e in (*Doit aussi return phi*)
   let p = pref_letter e_linearise in
   let s = suf_letter e_linearise in
-  (* let f = fact_local e_linearise *)
-  
+  let f = fact_local e_linearise in  
   let epsilon = 128 in
   let nb_etats = 128 + 1 in
   let term = Array.make nb_etats false in
@@ -202,6 +210,7 @@ let automate_local_standard e f =
     transi.(a).(b) <- [b] in
   List.iter add_to_transi f;
   {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi}
+<<<<<<< HEAD
 
 type state_id = S of int
 
@@ -219,17 +228,17 @@ let delta a s c = (*Fonctions copié/collées depuis le TP 15*)
         |None -> []
         |Some s_adj_list -> s_adj_list;;
 
-let delta_hat a (s_set : (state_id , unit) Hashtbl.t)  (c : char) =
-  let result = Hashtbl.create (Hashtbl.length a.states) in
-  let f s () = List.iter (fun data -> Hashtbl.replace result data ()) (delta a s c) in
-  Hashtbl.iter f s_set;
-  result;;
+(* let delta_hat a (s_set : (state_id , unit) Hashtbl.t)  (c : char) = *)
+  (* let result = Hashtbl.create (Hashtbl.length a.states) in *)
+  (* let f s () = List.iter (fun data -> Hashtbl.replace result data ()) (delta a s c) in *)
+  (* Hashtbl.iter f s_set; *)
+  (* result;; *)
 
-let delta_hat_star a s_set u =
-  let u_list = 
+(* let delta_hat_star a s_set u = *)
+  (* let u_list = *) 
 
 let glushkov_of_raw raw_string =
-  let result = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
+  let (result : automate_nd) = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
   result (*<- Je renvoie un truc du bon type mais il faudra l'écrire correctement en suivant les spécifications suivantes :
 1) Elle transforme raw_string (qui est la première entrée à fournir lorsque l'on exécute le fichier ocaml, typiquement "a*b.b*")
 en une regexp
@@ -242,15 +251,20 @@ c'est-à-dire l'équivalent de l'application phi dans le cours)
 Bref, pour chaque étape, il faudra faire une ou plusieurs fonctions..
 *)
 
+let delta a v c =
+  a.(v).(c)
+
+let delta_hat (a :automate_nd) (set : (int,unit)Hashtbl.t) (c : int) =
+  set (*A modifier, j'ai juste mis le bon type pour la compilation*)
 
 (* À modifier : ce que l'on fait pour chaque ligne. En l'état, on
    affiche toujours la ligne. *)
-let process_line (regexp_glushkov : automate) (line : string) =
+let process_line (regexp_glushkov : automate_nd) (line : string) =
   (*Il faut juste rajouter une fonction qui vérifie si line est reconnu par l'automate regexp_glushkov*)
   Printf.printf "%s\n%!" line
 
 (* Lecture de l'entrée, ligne par ligne *)
-let process (regexp_glushkov : automate) input =
+let process (regexp_glushkov : automate_nd) input =
   try
     while true do
       let line = Stdlib.input_line input in
