@@ -19,12 +19,12 @@ type automate_nd = {
   transitions : int list array array
 }
 
-type automate_d = {
-  nb_etats : int;
-  initial : int; 
-  terminaux : bool array;
-  transitions : int list array array
-}
+(* type automate_d = { *)
+  (* nb_etats : int; *)
+  (* initial : int; *) 
+  (* terminaux : bool array; *)
+  (* transitions : int list array array *)
+(* } *)
 
 type 'a regexp =
   |Epsilon
@@ -56,11 +56,11 @@ let regexp_of_raw raw =
     if c = '@' then
       let a = pop s in
       let b = pop s in
-      push s (Concat (a,b)) else
+      push s (Concat (b,a)) else
     if c = '|' then
       let a = pop s in
       let b = pop s in
-      push s (Union (a,b)) else
+      push s (Union (b,a)) else
     if c = '*' then
       let a = pop s in
       push s (Star a) else
@@ -68,7 +68,7 @@ let regexp_of_raw raw =
       push s Any else
     push s (Letter c);
   done;
-  if s.count <> 1 then failwith "somthing went wrong, presumably";
+  (* if s.count <> 1 then failwith "somthing went wrong, presumably"; *)
   pop s
 
 let rec hashtbl_to_list t =
@@ -172,7 +172,7 @@ let linearise e =
 (*Remplace chaque lettre par un int, avec des ints distincts et renvoie la nouvelle regexp et un tableau permettant de retrouver les lettres d'origine*)
   let k = ref 0 in
   let n = nb_letters e in
-  let phi = Array.make (n) (".") in
+  let phi = Array.make (n) ('.') in
   let rec linearise_k e = match e with
     |Epsilon -> Epsilon
     |Any -> Any
@@ -196,7 +196,7 @@ let translated_automaton a phi =
   {nb_etats = a.nb_etats; initial = a.initial; terminaux = a.terminaux; transitions = translated_transitions}
 
 
-let automate_local_standard e f = 
+let automate_local_standard e = 
   let phi, e_linearise, n = linearise e in 
   let p = pref_letter e_linearise in (*(int, unit) Hashtlb.t *)
   let s = suf_letter e_linearise in (*(int, unit) Hashtlb.t *)
@@ -206,11 +206,14 @@ let automate_local_standard e f =
   let term = Array.make nb_etats false in
   Hashtbl.iter (fun x y -> term.(x) <- true) s;
   let transi = Array.make_matrix nb_etats nb_etats [] in
-  transi.(epsilon).(epsilon) <- hashtbl_to_list p;
+  (* transi.(epsilon).(epsilon) <- hashtbl_to_list p; *) (*Je crois que c'était faux*)
+  Hashtbl.iter (fun x y -> transi.(epsilon).(x) <- [x]) p;
   let add_to_transi (a,b) =
     transi.(a).(b) <- b :: transi.(a).(b) in
   List.iter add_to_transi f;
-  {nb_etats = nb_etats; initial = epsilon; terminaux = term; transitions = transi}, phi
+  let init = Array.make nb_etats false in
+  init.(epsilon) <- true;
+  {nb_etats = nb_etats; initial = init; terminaux = term; transitions = transi}, phi
 
 type state_id = S of int
 
@@ -223,11 +226,14 @@ let char_to_indexes phi c =
   let n = Array.length phi in
   for i = 0 to n-1 do
     if phi.(i) = c then
-      res :=
+      res := i :: !res
+  done;
+  !res
+
 let delta a v c =
   a.(v).(c)
 
-let delta_hat (a :automate_nd) (set : bool array) (c : int) =
+let delta_hat (a : automate_nd) (set : bool array) (c : int) =
   let n = Array.length set in
   let result = Array.make n false in
   for i = 0 to n-1 do
@@ -238,13 +244,13 @@ let delta_hat (a :automate_nd) (set : bool array) (c : int) =
 
 
 let delta_hat_star phi a set u =
-  let n = Array.length set in
-  let result = ref (Array.make n false) in
-  let rec _delta_hat_star = function
+  let result = ref set in
+  let rec _delta_hat_star_aux l = match l with
     |[] -> ()
-    |x::xs -> result := delta_hat a set x; _delta_hat_star xs
+    |x::xs -> let index_list = char_to_indexes phi x in
+      List.iter (fun i -> result := (delta_hat a !result i)) index_list; (_delta_hat_star_aux xs)
   in
-  _delta_hat_star (char_list_of_string u);
+  _delta_hat_star_aux (char_list_of_string u);
   !result
 
 (* let delta a s c = (*Fonctions copié/collées depuis le TP 15*) *)
@@ -267,8 +273,9 @@ let delta_hat_star phi a set u =
   (* let u_list = *) 
 
 let glushkov_of_raw raw_string =
-  let (result : automate_nd) = {nb_etats = 0; initial = [||]; terminaux = [||]; transitions = [||]} in
-  result (*<- Je renvoie un truc du bon type mais il faudra l'écrire correctement en suivant les spécifications suivantes :
+  automate_local_standard (regexp_of_raw raw_string)
+  
+(*
 1) Elle transforme raw_string (qui est la première entrée à fournir lorsque l'on exécute le fichier ocaml, typiquement "a*b.b*")
 en une regexp
 2) Elle linéarise cette regexp comme dans le cours (il faudra sûrement générer un tableau phi qui à chaque symbole introduit associe sa lettre d'origine,
@@ -280,19 +287,29 @@ c'est-à-dire l'équivalent de l'application phi dans le cours)
 Bref, pour chaque étape, il faudra faire une ou plusieurs fonctions..
 *)
 
+let has_terminal a set =
+  let rec _has_terminal_with_i a set i = if i >= a.nb_etats then false else
+    (set.(i) && a.terminaux.(i)) || _has_terminal_with_i a set (i+1)
+  in
+  _has_terminal_with_i a set 0
+
+let is_recognised phi a u =
+  has_terminal a (delta_hat_star phi a (a.initial) u)
+  
 
 (* À modifier : ce que l'on fait pour chaque ligne. En l'état, on
    affiche toujours la ligne. *)
-let process_line (regexp_glushkov : automate_nd) (line : string) =
+let process_line phi (glushkov : automate_nd) (line : string) =
   (*Il faut juste rajouter une fonction qui vérifie si line est reconnu par l'automate regexp_glushkov*)
-  Printf.printf "%s\n%!" line
+  if is_recognised phi glushkov line then
+    Printf.printf "%s\n%!" line
 
 (* Lecture de l'entrée, ligne par ligne *)
-let process (regexp_glushkov : automate_nd) input =
+let process phi (glushkov : automate_nd) input =
   try
     while true do
       let line = Stdlib.input_line input in
-      process_line regexp_glushkov line
+      process_line phi glushkov line
     done
   with End_of_file -> ()
 
@@ -317,13 +334,14 @@ let main () =
     "* Regexp you entered is '%s'\n* Reading from %s\n\n%!"
     Sys.argv.(1)
     (if argc = 3 then Sys.argv.(2) else "stdin");
-  process (glushkov_of_raw (Sys.argv.(1))) input;
+  let glushkov, phi = (glushkov_of_raw (Sys.argv.(1))) in
+  process phi glushkov input;
   if argc = 3 then Stdlib.close_in input
 
 
 
-(*
+
 
 let () = main () (*Le main ne sert à rien pour l'instant, on est dans OCaml...*)
 
-*)  
+  
