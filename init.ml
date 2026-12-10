@@ -36,21 +36,21 @@ type 'a regexp =
 
 
 type 'a stack = {
-  count : int;
+  mutable count : int;
   mutable content : 'a list
 }
 
 let pop s = match s.content with
   |[] -> failwith "empty stack :P"
-  |x::xs -> s.content <- xs; x;;
+  |x::xs ->s.count <- s.count - 1; s.content <- xs; x;;
 
-let push s e = s.content <- e::(s.content)
+let push s e = s.count <- s.count + 1; s.content <- e::(s.content)
   
 
 let regexp_of_raw raw =
   let n = String.length raw in
   let s = {count = 0; content = []} in
-  push s Epsilon;
+  (* push s Epsilon; *)
   for i = 0 to (n-1) do
     let c = raw.[i] in
     if c = '@' then
@@ -68,7 +68,7 @@ let regexp_of_raw raw =
       push s Any else
     push s (Letter c);
   done;
-  (* if s.count <> 1 then failwith "somthing went wrong, presumably"; *)
+  if s.count <> 1 then failwith "somthing went wrong, presumably";
   pop s
 
 let rec hashtbl_to_list t =
@@ -235,20 +235,38 @@ let delta a v c =
 
 let delta_hat (a : automate_nd) (set : bool array) (c : int) =
   let n = Array.length set in
-  let result = Array.make n false in
+  let result = Array.copy a.initial in (*On copie initial pour faire comme si on avait mis .* au début et à la fin de la regexp*)
   for i = 0 to n-1 do
     if set.(i) then
       List.iter (fun j -> result.(j) <- true) (delta a.transitions i c)
   done;
   result
 
+let has_terminal a set =
+  let rec _has_terminal_with_i a set i = if i >= a.nb_etats then false else
+    (set.(i) && a.terminaux.(i)) || _has_terminal_with_i a set (i+1)
+  in
+  _has_terminal_with_i a set 0
+
+let merge_result_and_bool_array r b =
+  let n = Array.length !r in
+  let new_result = Array.copy !r in
+  for i = 0 to n-1 do
+    if b.(i) then
+      new_result.(i) <- true
+  done;
+  r := new_result
 
 let delta_hat_star phi a set u =
   let result = ref set in
   let rec _delta_hat_star_aux l = match l with
     |[] -> ()
-    |x::xs -> let index_list = char_to_indexes phi x in
-      List.iter (fun i -> result := (delta_hat a !result i)) index_list; (_delta_hat_star_aux xs)
+    |x::xs -> let index_list = char_to_indexes phi x in let temp = !result in
+      if has_terminal a !result then () else
+      
+      if index_list = [] then result := Array.copy a.initial else
+      
+      List.iter (fun i -> merge_result_and_bool_array result (delta_hat a temp i)) index_list; (_delta_hat_star_aux xs)
   in
   _delta_hat_star_aux (char_list_of_string u);
   !result
@@ -287,11 +305,6 @@ c'est-à-dire l'équivalent de l'application phi dans le cours)
 Bref, pour chaque étape, il faudra faire une ou plusieurs fonctions..
 *)
 
-let has_terminal a set =
-  let rec _has_terminal_with_i a set i = if i >= a.nb_etats then false else
-    (set.(i) && a.terminaux.(i)) || _has_terminal_with_i a set (i+1)
-  in
-  _has_terminal_with_i a set 0
 
 let is_recognised phi a u =
   has_terminal a (delta_hat_star phi a (a.initial) u)
