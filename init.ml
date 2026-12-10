@@ -273,7 +273,7 @@ let delta_hat phi (a : automate_nd) (set : bool array) (c : int) =
       if exists_any_transition phi a set then begin
         (* List.iter (fun k -> List.iter (fun j -> )) (char_to_indexes phi '.') *)
         (* end; *)
-        print_int 0;List.iter (fun k -> List.iter (fun j -> result.(j) <- true) (delta a.transitions k i)) (char_to_indexes phi '.')end;
+        print_int 0;List.iter (fun k -> List.iter (fun j -> result.(j) <- true) (delta a.transitions i k)) (char_to_indexes phi '.')end;
       List.iter (fun j -> result.(j) <- true) (delta a.transitions i c)
   done;
   result
@@ -395,6 +395,6 @@ let main () =
 
 
 
-(* let () = main () (*Le main ne sert à rien pour l'instant, on est dans OCaml...*) *)
+let () = main () (*Le main ne sert à rien pour l'instant, on est dans OCaml...*)
 
   
