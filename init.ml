@@ -12,6 +12,8 @@ let char_list_of_string s =
     in
     loop 0 []
 
+let sigma_length = 128 (*Table ASCII*)
+
 type automate_nd = {
   nb_etats : int;
   initial : bool array; (*<- On va avoir besoin d'automates non déterministes*)
@@ -65,7 +67,7 @@ let regexp_of_raw raw =
       let a = pop s in
       push s (Star a) else
     if c = '.' then
-      push s Any else
+      push s (Letter c) else
     push s (Letter c);
   done;
   if s.count <> 1 then failwith "somthing went wrong, presumably";
@@ -98,13 +100,23 @@ let rec contain_epsilon e =
   | Concat (e1,e2) -> contain_epsilon e1 && contain_epsilon e2
   | Star _ -> true
 
+let char_to_indexes phi c =
+  let res = ref [] in
+  let n = Array.length phi in
+  for i = 0 to n-1 do
+    if phi.(i) = c then
+      res := i :: !res
+  done;
+  !res
+
+
 let rec pref_letter e =
-  let res = Hashtbl.create 128 in(*128 : nb de caractère ASCII*)
+  let res = Hashtbl.create sigma_length in(*128 : nb de caractère ASCII*)
   let rec pref_letter_aux e = (*Creer l'ensemble *)
     match e with
     | Epsilon -> ()
     | Any -> 
-      for i=0 to 127 do
+      for i=0 to sigma_length - 1 do
         Hashtbl.replace res i ()
       done
     | Letter x -> Hashtbl.replace res x ()
@@ -120,12 +132,12 @@ let rec pref_letter e =
   res
 
 let rec suf_letter e =
-  let res = Hashtbl.create 128 in(*128 : nb de caractère ASCII*)
+  let res = Hashtbl.create sigma_length in(*128 : nb de caractère ASCII*)
   let rec suf_letter_aux e = (*Creer l'ensemble *)
     match e with
     | Epsilon -> ()
     | Any -> 
-      for i=0 to 127 do
+      for i=0 to sigma_length -1 do
         Hashtbl.replace res i ()
       done
     | Letter x -> Hashtbl.replace res x ()
@@ -172,6 +184,7 @@ let linearise e =
 (*Remplace chaque lettre par un int, avec des ints distincts et renvoie la nouvelle regexp et un tableau permettant de retrouver les lettres d'origine*)
   let k = ref 0 in
   let n = nb_letters e in
+  (* let n = sigma_length + 1 in *)
   let phi = Array.make (n) ('.') in
   let rec linearise_k e = match e with
     |Epsilon -> Epsilon
@@ -197,7 +210,8 @@ let translated_automaton a phi =
 
 
 let automate_local_standard e = 
-  let phi, e_linearise, n = linearise e in 
+  let phi, e_linearise, n = linearise e in
+  (* let n = sigma_length in *)
   let p = pref_letter e_linearise in (*(int, unit) Hashtlb.t *)
   let s = suf_letter e_linearise in (*(int, unit) Hashtlb.t *)
   let f = fact_local e_linearise in  (*(int * int) list*)
@@ -207,6 +221,16 @@ let automate_local_standard e =
   Hashtbl.iter (fun x y -> term.(x) <- true) s;
   let transi = Array.make_matrix nb_etats nb_etats [] in
   (* transi.(epsilon).(epsilon) <- hashtbl_to_list p; *) (*Je crois que c'était faux*)
+
+  (* let any_indexes = char_to_indexes phi '.' in *)
+  (* let add_all_edges i = *)
+    (* for j = 0 to nb_etats - 1 do *)
+      (* transi.(i).(j) <- j::transi.(i).(j) *)
+    (* done *)
+  (* in *)
+  
+  (* List.iter add_all_edges any_indexes; *)
+  
   Hashtbl.iter (fun x y -> transi.(epsilon).(x) <- [x]) p;
   let add_to_transi (a,b) =
     transi.(a).(b) <- b :: transi.(a).(b) in
@@ -221,23 +245,35 @@ type adj = (char, state_id list) Hashtbl.t
 
 type nfa = {states : (state_id, adj) Hashtbl.t; init_s : state_id list; final_s : state_id list}
 
-let char_to_indexes phi c =
-  let res = ref [] in
-  let n = Array.length phi in
-  for i = 0 to n-1 do
-    if phi.(i) = c then
-      res := i :: !res
-  done;
-  !res
-
 let delta a v c =
   a.(v).(c)
 
-let delta_hat (a : automate_nd) (set : bool array) (c : int) =
+
+let rec has_any_transition (e : int list array) any_indexes = match any_indexes with
+  |[] -> false
+  |hd::tl -> e.(hd) <> [] || (has_any_transition e tl)
+  
+
+let exists_any_transition phi a set =
+  let n = Array.length a.transitions in
+  let any_indexes = char_to_indexes phi '.' in
+  let rec _aux i =
+    if i >= n then false else
+      (set.(i) && (has_any_transition (a.transitions.(i)) any_indexes)) || _aux (i+1)
+  in
+  _aux 0
+
+(*Problème connu : s'il y a plusieurs . dans la regexp, on va avoir des problèmes*)
+
+let delta_hat phi (a : automate_nd) (set : bool array) (c : int) =
   let n = Array.length set in
   let result = Array.copy a.initial in (*On copie initial pour faire comme si on avait mis .* au début et à la fin de la regexp*)
   for i = 0 to n-1 do
     if set.(i) then
+      if exists_any_transition phi a set then begin
+        (* List.iter (fun k -> List.iter (fun j -> )) (char_to_indexes phi '.') *)
+        (* end; *)
+        print_int 0;List.iter (fun k -> List.iter (fun j -> result.(j) <- true) (delta a.transitions k i)) (char_to_indexes phi '.')end;
       List.iter (fun j -> result.(j) <- true) (delta a.transitions i c)
   done;
   result
@@ -261,12 +297,16 @@ let delta_hat_star phi a set u =
   let result = ref set in
   let rec _delta_hat_star_aux l = match l with
     |[] -> ()
-    |x::xs -> let index_list = char_to_indexes phi x in let temp = !result in
+    |x::xs -> let index_list = char_to_indexes phi x in
+      let temp = !result in
       if has_terminal a !result then () else
       
-      if index_list = [] then result := Array.copy a.initial else
+      if index_list = [] then let any_indexes = char_to_indexes phi '.' in
+        if any_indexes <> [] then 
+      result := delta_hat phi a temp (List.hd any_indexes) else
+        result := Array.copy a.initial else
       
-      List.iter (fun i -> merge_result_and_bool_array result (delta_hat a temp i)) index_list; (_delta_hat_star_aux xs)
+      List.iter (fun i -> merge_result_and_bool_array result (delta_hat phi a temp i)) index_list; (_delta_hat_star_aux xs)
   in
   _delta_hat_star_aux (char_list_of_string u);
   !result
@@ -355,6 +395,6 @@ let main () =
 
 
 
-let () = main () (*Le main ne sert à rien pour l'instant, on est dans OCaml...*)
+(* let () = main () (*Le main ne sert à rien pour l'instant, on est dans OCaml...*) *)
 
   
