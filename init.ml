@@ -109,6 +109,22 @@ let char_to_indexes phi c =
   done;
   !res
 
+let char_to_indexes_table phi =
+  let ihp = Hashtbl.create (Array.length phi) in
+  Array.iteri
+    (fun i c ->
+      let prev = match Hashtbl.find_opt ihp c with
+        |None -> []
+        |Some indexes -> indexes
+      in
+      Hashtbl.replace ihp c (i :: prev)
+    )
+  phi;
+  ihp
+
+let char_indexes ihp c = match Hashtbl.find_opt ihp c with
+  |None -> []
+  |Some indexes -> indexes
 
 let rec pref_letter e =
   let res = Hashtbl.create sigma_length in(*128 : nb de caractère ASCII*)
@@ -269,12 +285,16 @@ let delta_hat phi (a : automate_nd) (set : bool array) (c : int) =
   let n = Array.length set in
   let result = Array.copy a.initial in (*On copie initial pour faire comme si on avait mis .* au début et à la fin de la regexp*)
   for i = 0 to n-1 do
-    if set.(i) then
-      if exists_any_transition phi a set then begin
-        (* List.iter (fun k -> List.iter (fun j -> )) (char_to_indexes phi '.') *)
-        (* end; *)
-        print_int 0;List.iter (fun k -> List.iter (fun j -> result.(j) <- true) (delta a.transitions i k)) (char_to_indexes phi '.')end;
+    if set.(i) then begin
+      for j = 0 to Array.length phi - 1 do
+        if phi.(j) = '.' && a.transitions.(i).(j) <> []  then
+          result.(j) <- true
+      done;
+        
+      (* if exists_any_transition phi a set then begin *)
+        (* print_int 0;List.iter (fun k -> List.iter (fun j -> result.(j) <- true) (delta a.transitions i k)) (char_to_indexes phi '.')end; *)
       List.iter (fun j -> result.(j) <- true) (delta a.transitions i c)
+    end
   done;
   result
 
@@ -293,20 +313,35 @@ let merge_result_and_bool_array r b =
   done;
   r := new_result
 
-let delta_hat_star phi a set u =
+let delta_hat_star phi ihp a set u =
   let result = ref set in
   let rec _delta_hat_star_aux l = match l with
     |[] -> ()
-    |x::xs -> let index_list = char_to_indexes phi x in
+    |x::xs -> if has_terminal a !result then () else begin
+      let index_list = char_indexes ihp x in
       let temp = !result in
-      if has_terminal a !result then () else
-      
-      if index_list = [] then let any_indexes = char_to_indexes phi '.' in
-        if any_indexes <> [] then 
-      result := delta_hat phi a temp (List.hd any_indexes) else
-        result := Array.copy a.initial else
+
+      (* List.iter (fun i -> if phi.(List.hd transi.(i).(j)) = '.' then !result.(j) <- true; result := !result) index_list; *)
+      if index_list = [] then begin
+        result := Array.copy a.initial;
+        for i = 0 to Array.length a.transitions-1 do
+          if temp.(i) then begin
+            for j = 0 to Array.length phi - 1 do
+              if phi.(j) = '.' && a.transitions.(i).(j) <> []  then
+                !result.(j) <- true
+            done
+          end
+      done
+      end
+      else begin
+      (* List.iter (fun k -> merge_result_and_bool_array result (delta_hat phi a temp k)) (char_to_indexes phi '.'); *)
+      (* (_delta_hat_star_aux xs) *)
+      result := Array.copy a.initial;
       
       List.iter (fun i -> merge_result_and_bool_array result (delta_hat phi a temp i)) index_list; (_delta_hat_star_aux xs)
+      end;
+      _delta_hat_star_aux xs
+    end
   in
   _delta_hat_star_aux (char_list_of_string u);
   !result
@@ -346,23 +381,23 @@ Bref, pour chaque étape, il faudra faire une ou plusieurs fonctions..
 *)
 
 
-let is_recognised phi a u =
-  has_terminal a (delta_hat_star phi a (a.initial) u)
+let is_recognised phi ihp a u =
+  has_terminal a (delta_hat_star phi ihp a (a.initial) u)
   
 
 (* À modifier : ce que l'on fait pour chaque ligne. En l'état, on
    affiche toujours la ligne. *)
-let process_line phi (glushkov : automate_nd) (line : string) =
+let process_line phi ihp (glushkov : automate_nd) (line : string) =
   (*Il faut juste rajouter une fonction qui vérifie si line est reconnu par l'automate regexp_glushkov*)
-  if is_recognised phi glushkov line then
+  if is_recognised phi ihp glushkov line then
     Printf.printf "%s\n%!" line
 
 (* Lecture de l'entrée, ligne par ligne *)
-let process phi (glushkov : automate_nd) input =
+let process phi ihp (glushkov : automate_nd) input =
   try
     while true do
       let line = Stdlib.input_line input in
-      process_line phi glushkov line
+      process_line phi ihp glushkov line
     done
   with End_of_file -> ()
 
@@ -388,7 +423,8 @@ let main () =
     Sys.argv.(1)
     (if argc = 3 then Sys.argv.(2) else "stdin");
   let glushkov, phi = (glushkov_of_raw (Sys.argv.(1))) in
-  process phi glushkov input;
+  let ihp = char_to_indexes_table phi in
+  process phi ihp glushkov input;
   if argc = 3 then Stdlib.close_in input
 
 
